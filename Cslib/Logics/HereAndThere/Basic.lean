@@ -26,6 +26,8 @@ only has to speak about the atoms in `Atom`.
 - `HT.Satisfies`, with the notation `⇓HT[I,w ⊨ φ]`: satisfaction at a world.
 - `HT.Interpretation.IsModel`: an interpretation satisfying a theory at `here`.
 - `HT.Valid`, `HT.Entails`: validity and consequence.
+- `HT.Theory.ofAtoms`: the theory consisting of a set of atoms.
+- `HT.Equivalent`: theories with the same HT models.
 
 ## Main results
 
@@ -34,6 +36,8 @@ only has to speak about the atoms in `Atom`.
 - `HT.valid_not_or_not_not`: the weak law of excluded middle is valid.
 - `HT.not_valid_or_not`, `HT.not_valid_not_not_imp`: excluded middle and double negation
   elimination are not valid, although both hold at `there`.
+- `HT.equivalent_iff_entails`: equivalence is mutual entailment.
+- `HT.Equivalent.union_right`: equivalence is preserved under adding the same theory to both sides.
 
 ## References
 
@@ -145,6 +149,12 @@ theorem Satisfies.imp_there_iff :
     ⇓HT[I,.there ⊨ φ → ψ] ↔ (⇓HT[I,.there ⊨ φ] → ⇓HT[I,.there ⊨ ψ]) :=
   Iff.rfl
 
+/-- An implication between atoms holds at `here` iff it holds in both components. -/
+theorem Satisfies.atom_imp_atom_here_iff {a b : Atom} :
+    ⇓HT[I,.here ⊨ .atom ↑a → .atom ↑b] ↔
+      (a ∈ I.here → b ∈ I.here) ∧ (a ∈ I.there → b ∈ I.there) := by
+  simp only [imp_here_iff, atom_iff, Interpretation.atoms]
+
 /-- Persistence: a proposition satisfied at `here` is also satisfied at `there`. -/
 theorem Satisfies.there_of_here (h : ⇓HT[I,.here ⊨ φ]) : ⇓HT[I,.there ⊨ φ] := by
   induction φ with
@@ -220,6 +230,11 @@ def Valid (φ : Proposition Atom) : Prop := ∀ I : Interpretation Atom, ⇓HT[I
 def Entails (Γ : Theory Atom) (φ : Proposition Atom) : Prop :=
   ∀ I : Interpretation Atom, I.IsModel Γ → ⇓HT[I,.here ⊨ φ]
 
+/-- Every model of `Δ` is a model of `Γ` iff `Δ` entails every proposition of `Γ`. -/
+theorem isModel_imp_isModel_iff_entails {Γ Δ : Theory Atom} :
+    (∀ I : Interpretation Atom, I.IsModel Δ → I.IsModel Γ) ↔ ∀ φ ∈ Γ, Entails Δ φ :=
+  ⟨fun h φ hφΓ I hΔ => h I hΔ φ hφΓ, fun hΓΔ I hΔ φ hφΓ => hΓΔ φ hφΓ I hΔ⟩
+
 /-- By persistence, a model satisfies its theory at both worlds. -/
 theorem Interpretation.isModel_iff_forall_world {Γ : Theory Atom} :
     I.IsModel Γ ↔ ∀ w, ∀ φ ∈ Γ, ⇓HT[I,w ⊨ φ] := by
@@ -232,9 +247,71 @@ theorem Interpretation.isModel_iff_forall_world {Γ : Theory Atom} :
 @[simp]
 theorem Interpretation.isModel_empty : I.IsModel ∅ := fun _ h => h.elim
 
+/-- Being a model is antitone in the theory. -/
+theorem Interpretation.IsModel.mono {Γ Δ : Theory Atom} (hΓΔ : Γ ⊆ Δ) (h : I.IsModel Δ) :
+    I.IsModel Γ := fun φ hφ => h φ (hΓΔ hφ)
+
+/-- A model of a union is a model of both parts. -/
+@[simp]
+theorem Interpretation.isModel_union {Γ Δ : Theory Atom} :
+    I.IsModel (Γ ∪ Δ) ↔ I.IsModel Γ ∧ I.IsModel Δ := by
+  simp only [Interpretation.IsModel, Set.mem_union, or_imp, forall_and]
+
+/-- The `there` component of a model gives a total model. -/
+theorem Interpretation.IsModel.total_there {Γ : Theory Atom} (h : I.IsModel Γ) :
+    (Interpretation.total I.there).IsModel Γ := by
+  intro φ hφ
+  exact Satisfies.total_here_iff_there.mpr (Satisfies.there_congr.mp (h φ hφ).there_of_here)
+
 /-- Entailment in HT logic is monotonic, unlike equilibrium entailment. -/
 theorem Entails.mono {Γ Δ : Theory Atom} (hΓ : Γ ⊆ Δ) (h : Entails Γ φ) : Entails Δ φ :=
   fun I hI => h I fun ψ hψ => hI ψ (hΓ hψ)
+
+/-- The theory consisting of the atoms of `S`. -/
+def Theory.ofAtoms (S : Set Atom) : Theory Atom := (fun a : Atom => .atom ↑a) '' S
+
+/-- An interpretation is a model of `Theory.ofAtoms S` iff all atoms of `S` hold at `here`. -/
+@[simp]
+theorem Interpretation.isModel_ofAtoms_iff {S : Set Atom} :
+    I.IsModel (Theory.ofAtoms S) ↔ S ⊆ I.here := by
+  simp [Interpretation.IsModel, Theory.ofAtoms, Interpretation.atoms, Set.subset_def]
+
+/-! ### Equivalence of theories
+
+Two theories are equivalent if they have exactly the same HT models. By [Lifschitz2001], this is
+the logical characterisation of strong equivalence of logic programs.
+-/
+
+/-- Two theories are equivalent if they have the same HT models. -/
+def Equivalent (Γ Δ : Theory Atom) : Prop :=
+  ∀ I : Interpretation Atom, I.IsModel Γ ↔ I.IsModel Δ
+
+/-- Two theories are equivalent iff each entails every proposition of the other. -/
+theorem equivalent_iff_entails {Γ Δ : Theory Atom} :
+    Equivalent Γ Δ ↔ (∀ φ ∈ Δ, Entails Γ φ) ∧ (∀ φ ∈ Γ, Entails Δ φ) := by
+  simp only [Equivalent, iff_iff_implies_and_implies, forall_and,
+    isModel_imp_isModel_iff_entails]
+
+@[refl]
+theorem Equivalent.refl (Γ : Theory Atom) : Equivalent Γ Γ := fun _ => Iff.rfl
+
+@[symm]
+theorem Equivalent.symm {Γ Δ : Theory Atom} (h : Equivalent Γ Δ) : Equivalent Δ Γ :=
+  fun I => (h I).symm
+
+@[trans]
+theorem Equivalent.trans {Γ Δ Θ : Theory Atom} (h₁ : Equivalent Γ Δ) (h₂ : Equivalent Δ Θ) :
+    Equivalent Γ Θ :=
+  fun I => (h₁ I).trans (h₂ I)
+
+/-- Equivalence of theories is an equivalence relation. -/
+theorem equivalent_equivalence : Equivalence (Equivalent (Atom := Atom)) :=
+  ⟨Equivalent.refl, Equivalent.symm, Equivalent.trans⟩
+
+/-- Equivalence is preserved under adding the same theory to both sides. -/
+theorem Equivalent.union_right {Γ Δ : Theory Atom} (Θ : Theory Atom) (h : Equivalent Γ Δ) :
+    Equivalent (Γ ∪ Θ) (Δ ∪ Θ) := fun I => by
+  rw [Interpretation.isModel_union, Interpretation.isModel_union, h I]
 
 /-! ### HT logic is strictly between intuitionistic and classical logic -/
 
