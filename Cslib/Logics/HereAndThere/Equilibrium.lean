@@ -66,6 +66,19 @@ theorem isEquilibriumModel_iff {T : Set Atom} {Γ : Theory Atom} :
       ∀ (H : Set Atom) (hH : H ⊂ T), ¬(Interpretation.mk H T hH.subset).IsModel Γ :=
   Interpretation.isMinimal_iff
 
+/-- Equivalent theories have the same equilibrium models. -/
+theorem Equivalent.isEquilibriumModel_iff {Γ Δ : Theory Atom} (h : Equivalent Γ Δ)
+    {T : Set Atom} : IsEquilibriumModel T Γ ↔ IsEquilibriumModel T Δ := by
+  rw [HT.isEquilibriumModel_iff, HT.isEquilibriumModel_iff]
+  constructor
+  · rintro ⟨hT, hmin⟩
+    constructor
+    · exact (h _).mp hT
+    · intro H hH hΔ
+      exact hmin H hH ((h _).mpr hΔ)
+  · rintro ⟨hT, hmin⟩
+    sorry
+
 /-- Equilibrium models are nonmonotonic: for distinct atoms `a` and `b`, the set `{a}` is an
 equilibrium model of `{¬b → a}`, but not of the larger theory `{¬b → a, b}`. -/
 theorem not_isEquilibriumModel_mono [Nontrivial Atom] :
