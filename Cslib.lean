@@ -278,6 +278,7 @@ public import Cslib.Logics.BTL.Basic
 public import Cslib.Logics.HML.Basic
 public import Cslib.Logics.HereAndThere.Basic
 public import Cslib.Logics.HereAndThere.Equilibrium
+public import Cslib.Logics.HereAndThere.StrongEquivalence
 public import Cslib.Logics.LinearLogic.CLL.Basic
 public import Cslib.Logics.LinearLogic.CLL.CutElimination
 public import Cslib.Logics.LinearLogic.CLL.EtaExpansion
